@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-06T14:03:25.341Z",
+  "generatedAt": "2026-11-06T14:44:31.256Z",
   "collections": [
     {
       "name": "users",
@@ -709,6 +709,84 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "notificacoes_enviadas",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "tarefa",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "tarefas"
+        },
+        {
+          "name": "certificacao",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "certificacoes_dirigentes"
+        },
+        {
+          "name": "janela",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "tarefa_vencida",
+            "tarefa_7_dias",
+            "cert_vencida",
+            "cert_90_dias",
+            "cert_60_dias",
+            "cert_30_dias"
+          ]
+        },
+        {
+          "name": "destinatario",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "enviado_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "registrado_por",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_notif_enviadas_dedup ON notificacoes_enviadas (janela, destinatario, tarefa, certificacao)",
+        "CREATE INDEX idx_notif_enviadas_janela ON notificacoes_enviadas (janela)"
+      ]
     }
   ]
 }

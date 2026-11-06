@@ -9,7 +9,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { CalendarDays, Plus, ChevronLeft, ChevronRight, Clock, X, Trash2 } from 'lucide-react'
+import {
+  CalendarDays,
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  X,
+  Trash2,
+  BellRing,
+} from 'lucide-react'
 import { tarefasService, Tarefa } from '@/services/tarefas'
 import { acoesService, ProgestaoAcao } from '@/services/acoes'
 import { usersService, UserProfile } from '@/services/users'
@@ -279,6 +288,17 @@ export default function AgendaPage() {
             Nova Tarefa
           </Button>
         )}
+      </div>
+
+      {/* Aviso de alertas automáticos por e-mail */}
+      <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+        <BellRing className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+        <p>
+          <span className="font-semibold">Alertas por e-mail ativos:</span> avisos diários são
+          enviados automaticamente ao responsável quando uma tarefa vence ou está a até 7 dias do
+          prazo — e ao dirigente quando uma certificação está vencida ou vence em até 90 dias. Os
+          e-mails partem do endereço da unidade gestora cadastrado no sistema.
+        </p>
       </div>
 
       {/* Navegação de mês */}
