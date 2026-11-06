@@ -14,6 +14,7 @@ import {
   X,
   Target,
   CalendarDays,
+  ClipboardCheck,
 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -38,7 +39,14 @@ export default function Layout() {
     { to: '/anexos', label: 'Modelos e Anexos', icon: FileText },
     { to: '/cadprev', label: 'Envio ao Cadprev', icon: Send },
     { to: '/cadastro', label: 'Cadastro RPPS & Equipe', icon: Building2 },
+    // Auditoria: visível para o Auditor e para quem acompanha (admin/gestão).
+    // Para o Auditor, é o ÚNICO item do menu.
+    { to: '/auditoria', label: 'Auditoria', icon: ClipboardCheck },
   ]
+
+  // Auditor: menu exclusivo de auditoria — os demais itens ficam invisíveis/inacessíveis.
+  const itensMenu =
+    user?.role === 'auditor' ? navItems.filter((i) => i.to === '/auditoria') : navItems
 
   const getRoleBadge = (role?: string) => {
     switch (role) {
@@ -50,6 +58,8 @@ export default function Layout() {
         return <Badge className="bg-amber-700 hover:bg-amber-800 text-xs">Técnico</Badge>
       case 'conselheiro':
         return <Badge className="bg-purple-700 hover:bg-purple-800 text-xs">Conselheiro</Badge>
+      case 'auditor':
+        return <Badge className="bg-slate-700 hover:bg-slate-800 text-xs">Auditor</Badge>
       default:
         return (
           <Badge variant="outline" className="text-xs">
@@ -90,7 +100,7 @@ export default function Layout() {
 
         {/* Navigation */}
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-          {navItems.map((item) => {
+          {itensMenu.map((item) => {
             const Icon = item.icon
             return (
               <NavLink
@@ -158,7 +168,7 @@ export default function Layout() {
             </div>
           )}
           <nav className="space-y-1">
-            {navItems.map((item) => {
+            {itensMenu.map((item) => {
               const Icon = item.icon
               return (
                 <NavLink

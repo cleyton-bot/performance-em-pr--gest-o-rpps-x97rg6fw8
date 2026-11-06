@@ -53,9 +53,9 @@ export default function CadastroPage() {
   const [newUserName, setNewUserName] = useState('')
   const [newUserEmail, setNewUserEmail] = useState('')
   const [newUserPass, setNewUserPass] = useState('Skip@Pass')
-  const [newUserRole, setNewUserRole] = useState<'admin' | 'gestao' | 'tecnico' | 'conselheiro'>(
-    'tecnico',
-  )
+  const [newUserRole, setNewUserRole] = useState<
+    'admin' | 'gestao' | 'tecnico' | 'conselheiro' | 'auditor'
+  >('tecnico')
   const [newUserPosition, setNewUserPosition] = useState('')
   const [newUserVinculo, setNewUserVinculo] = useState<any>('colaborador')
   const [newUserPhone, setNewUserPhone] = useState('')
@@ -408,7 +408,9 @@ export default function CadastroPage() {
                               ? 'bg-blue-700'
                               : u.role === 'conselheiro'
                                 ? 'bg-purple-700'
-                                : 'bg-amber-700'
+                                : u.role === 'auditor'
+                                  ? 'bg-slate-700'
+                                  : 'bg-amber-700'
                         }`}
                       >
                         {u.role?.toUpperCase()}
@@ -491,6 +493,7 @@ export default function CadastroPage() {
                   <option value="gestao">Gestão / Diretoria</option>
                   <option value="tecnico">Técnico / Operacional</option>
                   <option value="conselheiro">Conselheiro (Consulta)</option>
+                  <option value="auditor">Auditor (Certificação)</option>
                 </select>
               </div>
 

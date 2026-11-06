@@ -173,21 +173,23 @@ function _rodape() {
 
 // ---------- Deduplicação (coleção notificacoes_enviadas) ----------
 
-function _jaEnviado(janela, tarefaId, certId) {
+function _jaEnviado(janela, tarefaId, certId, etapaId) {
   var filtro = "janela = '" + janela + "'"
   if (tarefaId) filtro += " && tarefa = '" + tarefaId + "'"
   if (certId) filtro += " && certificacao = '" + certId + "'"
+  if (etapaId) filtro += " && etapa_auditoria = '" + etapaId + "'"
   var registros = $app.findRecordsByFilter('notificacoes_enviadas', filtro, '', 1, 0)
   return registros.length > 0
 }
 
-function _registrar(janela, destinatario, tarefaId, certId, usuarioId) {
+function _registrar(janela, destinatario, tarefaId, certId, usuarioId, etapaId) {
   var col = $app.findCollectionByNameOrId('notificacoes_enviadas')
   var r = new Record(col)
   r.set('janela', janela)
   r.set('destinatario', destinatario)
   if (tarefaId) r.set('tarefa', tarefaId)
   if (certId) r.set('certificacao', certId)
+  if (etapaId) r.set('etapa_auditoria', etapaId)
   if (usuarioId) r.set('registrado_por', usuarioId)
   r.set('enviado_em', new Date().toISOString())
   $app.save(r)
@@ -264,9 +266,9 @@ function _certsAlertaveis(limite) {
 
 // ---------- Execução ----------
 
-function _enviarAlerta(janela, destinatario, assunto, html, tarefaId, certId, usuarioId) {
+function _enviarAlerta(janela, destinatario, assunto, html, tarefaId, certId, usuarioId, etapaId) {
   if (!destinatario) return false // sem e-mail válido: pula sem quebrar
-  if (_jaEnviado(janela, tarefaId, certId)) return false
+  if (_jaEnviado(janela, tarefaId, certId, etapaId)) return false
   try {
     _enviarEmail(destinatario, assunto, html)
   } catch (e) {
@@ -274,7 +276,7 @@ function _enviarAlerta(janela, destinatario, assunto, html, tarefaId, certId, us
     return false // não registra: tenta de novo amanhã
   }
   try {
-    _registrar(janela, destinatario, tarefaId, certId, usuarioId)
+    _registrar(janela, destinatario, tarefaId, certId, usuarioId, etapaId)
   } catch (e) {
     console.log('alertas: falha ao registrar envio (' + janela + '): ' + e)
   }
@@ -405,6 +407,125 @@ function _alertarCertificacoes() {
   return { total: certs.length, enviados: enviados }
 }
 
+// ---------- Auditoria: prorrogações (prazo adicional de regularização) ----------
+
+// Etapas não conformes com prazo de regularização até hoje+7 (inclui vencidas).
+function _prorrogacoesAlertaveis(limite) {
+  return $app.findRecordsByFilter(
+    'auditoria_etapas',
+    "prazo_regularizacao != '' && prazo_regularizacao <= '" +
+      limite +
+      "' && status_verificacao = 'nao_conforme'",
+    'prazo_regularizacao',
+    0,
+    0,
+  )
+}
+
+// Destinatário da prorrogação: o auditor da etapa; sem ele, todos os
+// usuários de auditoria (auditor/admin/gestão) com e-mail válido.
+function _destinatariosAuditoria(etapa, todosUsuarios) {
+  var destinatarios = []
+  var auditorId = etapa.getString('auditor')
+  if (auditorId) {
+    try {
+      var email = _emailDeUsuario($app.findRecordById('users', auditorId))
+      if (email) return [email]
+    } catch (e) {}
+  }
+  for (var i = 0; i < todosUsuarios.length; i++) {
+    var u = todosUsuarios[i]
+    var papel = u.getString('role')
+    if (papel !== 'auditor' && papel !== 'admin' && papel !== 'gestao') continue
+    var emailU = _emailDeUsuario(u)
+    if (emailU && destinatarios.indexOf(emailU) === -1) destinatarios.push(emailU)
+  }
+  return destinatarios
+}
+
+function _alertarAuditoria() {
+  var hoje = _hojeIso()
+  var limite = _somaDias(hoje, 7)
+  var etapas = _prorrogacoesAlertaveis(limite)
+  var todosUsuarios = $app.findRecordsByFilter('users', "id != ''", '', 500, 0)
+  var enviados = 0
+
+  for (var i = 0; i < etapas.length; i++) {
+    var e = etapas[i]
+    var prazo = e.getString('prazo_regularizacao')
+    var dias = _diasAte(prazo)
+    if (dias > 7) continue // só vencida (dias < 0) ou vencendo em 0..7 dias
+
+    var vencida = dias < 0
+    var destinatarios = _destinatariosAuditoria(e, todosUsuarios)
+    if (destinatarios.length === 0) {
+      console.log(
+        "alertas: etapa de auditoria '" + e.getString('parametro') + "' sem destinatário — pulada",
+      )
+      continue
+    }
+
+    // Título do parâmetro: parâmetro da etapa; sem texto, o número da ação.
+    var tituloParam = e.getString('parametro').trim()
+    if (!tituloParam) {
+      try {
+        tituloParam = $app
+          .findRecordById('progestao_acoes', e.getString('acao'))
+          .getString('titulo')
+      } catch (err) {}
+    }
+
+    var assunto =
+      '[Pró-Gestão RPPS] Auditoria: regularização ' +
+      (vencida ? 'vencida' : 'vencendo ' + _rotuloDias(dias)) +
+      ' — ' +
+      tituloParam
+
+    var link = _link('/auditoria')
+    var linkHtml = link ? " <a href='" + link + "'>Abrir no sistema</a>" : ''
+    var html = _html(
+      vencida
+        ? '⏰ Prazo de regularização vencido na auditoria'
+        : '🔔 Regularização de auditoria a vencer',
+      [
+        '<strong>Parâmetro verificado:</strong> ' + tituloParam,
+        '<strong>Situação:</strong> Não conforme',
+        '<strong>Nova data de reavaliação:</strong> ' + _rotuloData(prazo),
+        e.getString('motivo_prorrogacao')
+          ? '<strong>Motivo da prorrogação:</strong> ' + e.getString('motivo_prorrogacao')
+          : '',
+        e.getString('observacao')
+          ? '<strong>Observações:</strong> ' + e.getString('observacao')
+          : '',
+        vencida
+          ? 'O prazo adicional para regularização venceu. Reavalie a etapa no módulo de Auditoria.'
+          : 'O prazo adicional para regularização termina em ' +
+            dias +
+            ' dias. Reavalie a etapa no módulo de Auditoria.',
+        linkHtml,
+      ].filter(Boolean),
+      _rodape().replace('/tarefas', '/auditoria'),
+    )
+
+    for (var j = 0; j < destinatarios.length; j++) {
+      if (
+        _enviarAlerta(
+          'auditoria_prorrogacao',
+          destinatarios[j],
+          assunto,
+          html,
+          '',
+          '',
+          '',
+          e.getString('id'),
+        )
+      )
+        enviados++
+    }
+  }
+  return { total: etapas.length, enviados: enviados }
+}
+
 // Ponto de entrada: chamado pelo cron e pelo endpoint de teste manual.
 function executar() {
   var inicio = new Date().getTime()
@@ -413,10 +534,14 @@ function executar() {
     console.log(
       'alertas: nenhum remetente configurado (rpps_info sem e-mail e sem senderAddress) — job encerrado',
     )
-    return { tarefas: { total: 0, enviados: 0 }, certificacoes: { total: 0, enviados: 0 } }
+    return {
+      tarefas: { total: 0, enviados: 0 },
+      certificacoes: { total: 0, enviados: 0 },
+      auditoria: { total: 0, enviados: 0 },
+    }
   }
 
-  var resTarefas, resCerts
+  var resTarefas, resCerts, resAuditoria
   try {
     resTarefas = _alertarTarefas()
   } catch (e) {
@@ -428,6 +553,12 @@ function executar() {
   } catch (e) {
     console.log('alertas: erro no bloco de certificações: ' + e)
     resCerts = { total: 0, enviados: 0 }
+  }
+  try {
+    resAuditoria = _alertarAuditoria()
+  } catch (e) {
+    console.log('alertas: erro no bloco de auditoria: ' + e)
+    resAuditoria = { total: 0, enviados: 0 }
   }
 
   console.log(
@@ -443,11 +574,16 @@ function executar() {
       ' e-mail(s) de ' +
       resCerts.total +
       ' candidata(s)' +
+      ' | auditoria: ' +
+      resAuditoria.enviados +
+      ' e-mail(s) de ' +
+      resAuditoria.total +
+      ' candidata(s)' +
       ' | ' +
       (new Date().getTime() - inicio) +
       'ms',
   )
-  return { tarefas: resTarefas, certificacoes: resCerts }
+  return { tarefas: resTarefas, certificacoes: resCerts, auditoria: resAuditoria }
 }
 
 // Este arquivo é uma BIBLIOTECA: a lógica toda fica em funções top-level e o

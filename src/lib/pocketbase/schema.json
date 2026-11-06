@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-06T14:44:31.256Z",
+  "generatedAt": "2026-11-06T15:38:00.699Z",
   "collections": [
     {
       "name": "users",
@@ -43,7 +43,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["admin", "gestao", "tecnico", "conselheiro"]
+          "selectValues": ["admin", "gestao", "tecnico", "conselheiro", "auditor"]
         },
         {
           "name": "position",
@@ -746,7 +746,8 @@
             "cert_vencida",
             "cert_90_dias",
             "cert_60_dias",
-            "cert_30_dias"
+            "cert_30_dias",
+            "auditoria_prorrogacao"
           ]
         },
         {
@@ -781,12 +782,214 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "etapa_auditoria",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "auditoria_etapas"
         }
       ],
       "indexes": [
-        "CREATE UNIQUE INDEX idx_notif_enviadas_dedup ON notificacoes_enviadas (janela, destinatario, tarefa, certificacao)",
-        "CREATE INDEX idx_notif_enviadas_janela ON notificacoes_enviadas (janela)"
+        "CREATE INDEX idx_notif_enviadas_janela ON notificacoes_enviadas (janela)",
+        "CREATE UNIQUE INDEX `idx_notif_enviadas_dedup` ON `notificacoes_enviadas` (janela,destinatario,tarefa,certificacao,etapa_auditoria)"
       ]
+    },
+    {
+      "name": "auditoria_etapas",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'auditor' || @request.auth.role = 'admin' || @request.auth.role = 'gestao')",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'auditor' || @request.auth.role = 'admin' || @request.auth.role = 'gestao')",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'auditor' || @request.auth.role = 'admin' || @request.auth.role = 'gestao')"
+      },
+      "fields": [
+        {
+          "name": "acao",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "progestao_acoes"
+        },
+        {
+          "name": "parametro",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "status_verificacao",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["pendente", "conforme", "parcialmente_conforme", "nao_conforme"]
+        },
+        {
+          "name": "nota",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "observacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "prazo_regularizacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "motivo_prorrogacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "prorrogado_por",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "auditor",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "avaliado_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_auditoria_etapa_acao ON auditoria_etapas (acao)",
+        "CREATE INDEX idx_auditoria_etapa_status ON auditoria_etapas (status_verificacao)"
+      ]
+    },
+    {
+      "name": "auditoria_relatorios",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'auditor' || @request.auth.role = 'admin' || @request.auth.role = 'gestao')",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'auditor' || @request.auth.role = 'admin' || @request.auth.role = 'gestao')",
+        "delete": "@request.auth.id != '' && (@request.auth.role = 'auditor' || @request.auth.role = 'admin' || @request.auth.role = 'gestao')"
+      },
+      "fields": [
+        {
+          "name": "auditor",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "data_relatorio",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "parecer",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "certificacao_recomendada",
+            "recomendada_com_ressalvas",
+            "nao_recomendada"
+          ]
+        },
+        {
+          "name": "pontuacao_geral",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "total_etapas",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "conformes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "parciais",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "nao_conformes",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "por_dimensao",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "resumo_etapas",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "observacoes_gerais",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_auditoria_relatorio_created ON auditoria_relatorios (created)"]
     }
   ]
 }

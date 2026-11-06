@@ -4,7 +4,7 @@ import type { RecordModel } from 'pocketbase'
 export interface UserProfile extends RecordModel {
   email: string
   name: string
-  role?: 'admin' | 'gestao' | 'tecnico' | 'conselheiro'
+  role?: 'admin' | 'gestao' | 'tecnico' | 'conselheiro' | 'auditor'
   position?: string
   vinculo?:
     | 'diretoria'

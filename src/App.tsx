@@ -4,6 +4,7 @@ import { Toaster as Sonner } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AuthProvider } from '@/hooks/use-auth'
 import { ProtectedRoute } from '@/components/ProtectedRoute'
+import { AuditoriaRoute } from '@/components/AuditoriaRoute'
 import Layout from './components/Layout'
 
 // Páginas
@@ -16,6 +17,7 @@ import CadastroPage from './pages/Cadastro'
 import CertificacoesPage from './pages/Certificacoes'
 import ModelosAnexosPage from './pages/ModelosAnexos'
 import EnvioCadprevPage from './pages/EnvioCadprev'
+import AuditoriaPage from './pages/Auditoria'
 import NotFound from './pages/NotFound'
 
 const App = () => (
@@ -32,6 +34,9 @@ const App = () => (
           <Route element={<ProtectedRoute />}>
             <Route element={<Layout />}>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
+              <Route element={<AuditoriaRoute />}>
+                <Route path="/auditoria" element={<AuditoriaPage />} />
+              </Route>
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/acoes" element={<AcoesPrograma />} />
               <Route path="/tarefas" element={<TarefasPage />} />
