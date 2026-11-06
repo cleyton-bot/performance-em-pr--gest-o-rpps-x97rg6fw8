@@ -17,7 +17,6 @@ import {
   CheckSquare,
   Plus,
   Clock,
-  User,
   Calendar,
   AlertCircle,
   CheckCircle2,
@@ -26,6 +25,7 @@ import {
   Mail,
 } from 'lucide-react'
 import { tarefasService, Tarefa } from '@/services/tarefas'
+import { TagResponsavel } from '@/components/tarefas/TagResponsavel'
 import { acoesService, ProgestaoAcao } from '@/services/acoes'
 import { usersService, UserProfile } from '@/services/users'
 import { useAuth } from '@/hooks/use-auth'
@@ -124,10 +124,15 @@ export default function TarefasPage() {
 
     try {
       setSaving(true)
+      const usuarioResponsavel = users.find(
+        (u) => u.name.trim().toLowerCase() === responsavelNome.trim().toLowerCase(),
+      )
+
       const payload: Partial<Tarefa> = {
         titulo,
         descricao,
         acao_id: acaoId || undefined,
+        responsavel_id: usuarioResponsavel?.id || undefined,
         responsavel_nome: responsavelNome,
         prazo,
         prioridade,
@@ -327,17 +332,19 @@ export default function TarefasPage() {
                     </div>
                   )}
 
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                    <div className="flex items-center gap-1.5 truncate">
-                      <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate font-medium text-slate-700">
-                        {tarefa.responsavel_nome || 'Não atribuído'}
-                      </span>
-                    </div>
+                  <div className="pt-2 border-t border-slate-100 space-y-2">
+                    <TagResponsavel
+                      nome={tarefa.responsavel_nome}
+                      responsavelId={tarefa.responsavel_id}
+                      usuarios={users}
+                      className="w-full justify-start"
+                    />
 
-                    <div className="flex items-center gap-1 shrink-0 font-medium text-slate-700">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{tarefa.prazo}</span>
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                      <div className="flex items-center gap-1 shrink-0 font-medium text-slate-700">
+                        <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                        <span>{tarefa.prazo}</span>
+                      </div>
                     </div>
                   </div>
 
@@ -422,12 +429,21 @@ export default function TarefasPage() {
 
               <div className="space-y-1">
                 <Label className="text-xs">Responsável Designado</Label>
-                <Input
+                <select
                   value={responsavelNome}
                   onChange={(e) => setResponsavelNome(e.target.value)}
-                  placeholder="Nome do colaborador ou membro"
-                  className="text-xs"
-                />
+                  className="w-full text-xs h-9 rounded-md border border-slate-200 bg-white px-3 text-slate-700"
+                >
+                  <option value="">Sem responsável</option>
+                  {users.map((u) => (
+                    <option key={u.id} value={u.name}>
+                      {u.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-slate-400">
+                  A tag de responsabilidade do membro aparece no cartão da tarefa.
+                </p>
               </div>
             </div>
 
