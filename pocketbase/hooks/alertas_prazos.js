@@ -1,7 +1,7 @@
 // alertas_prazos.js — job diário de notificações por e-mail.
 //
 // Registrado pelo cron "alertas-prazos" (migração 0004) e também exposto como
-// POST /api/alertas-prazos/executar para disparo manual em testes.
+// POST /backend/v1/alertas-prazos/executar para disparo manual em testes.
 //
 // O que faz, em ordem:
 //   1. Lê o e-mail da unidade gestora (rpps_info.email_institucional) — é o
@@ -16,6 +16,10 @@
 //   4. Envia pelo mailer do PocketBase ($app.newMailClient()).
 //   5. Grava cada envio em "notificacoes_enviadas" (índice único janela +
 //      destinatário + tarefa/certificação) — o mesmo aviso nunca reenvia.
+//
+// LGPD (Lei nº 13.709/2018): todo e-mail leva no rodapé a identificação da
+// unidade gestora como responsável pelo tratamento e a forma de solicitar
+// acesso, correção, atualização ou exclusão dos dados do titular.
 //
 // Um registro sem e-mail válido é pulado sem quebrar o job.
 
@@ -162,12 +166,26 @@ function _html(titulo, blocos, rodape) {
   )
 }
 
-function _rodape() {
+// Rodapé com aviso LGPD: responsável pelo tratamento + canal do titular.
+// "tela" aponta para a tela do sistema citada no link (default /tarefas).
+function _rodape(tela) {
   var info = _rppsInfo()
   var nome = info.unidade || info.ente || 'Pró-Gestão RPPS'
   var html = 'Mensagem automática do Sistema de Pró-Gestão RPPS — ' + nome + '. '
-  var link = _link('/tarefas')
+  var link = _link(tela || '/tarefas')
   if (link) html += 'Acesse o sistema em ' + link
+  html +=
+    '<br><br>Você recebe esta mensagem por integrar a equipe, o conselho ou a auditoria ' +
+    'do RPPS no sistema. Os seus dados pessoais (nome, e-mail e função) são tratados ' +
+    'pela unidade gestora <strong>' +
+    nome +
+    '</strong>'
+  if (info.email) html += ' (' + info.email + ')'
+  html +=
+    ', responsável pelo tratamento, para a gestão do Programa Pró-Gestão RPPS. ' +
+    'Conforme a Lei nº 13.709/2018 (LGPD), você pode ver e corrigir os seus dados no ' +
+    'menu &quot;Meus Dados&quot; do sistema, e solicitar acesso, correção, atualização ' +
+    'ou exclusão pelo e-mail da unidade gestora informado acima.'
   return html
 }
 
@@ -333,7 +351,7 @@ function _alertarTarefas() {
         t.getString('descricao') ? '<strong>Detalhes:</strong> ' + t.getString('descricao') : '',
         'Você está recebendo este aviso por ser responsável por esta tarefa. ' + linkHtml,
       ].filter(Boolean),
-      _rodape(),
+      _rodape('/tarefas'),
     )
 
     if (_enviarAlerta(janela, destinatario, assunto, html, t.getString('id'), '', '')) enviados++
@@ -398,7 +416,7 @@ function _alertarCertificacoes() {
               ' dias para o vencimento. Providencie a renovação dentro do prazo.',
           linkHtml,
         ].filter(Boolean),
-        _rodape(),
+        _rodape('/certificacoes'),
       )
 
       if (_enviarAlerta(janela, destinatario, assunto, html, '', c.getString('id'), '')) enviados++
@@ -504,7 +522,7 @@ function _alertarAuditoria() {
             ' dias. Reavalie a etapa no módulo de Auditoria.',
         linkHtml,
       ].filter(Boolean),
-      _rodape().replace('/tarefas', '/auditoria'),
+      _rodape('/auditoria'),
     )
 
     for (var j = 0; j < destinatarios.length; j++) {

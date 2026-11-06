@@ -18,6 +18,7 @@ import CertificacoesPage from './pages/Certificacoes'
 import ModelosAnexosPage from './pages/ModelosAnexos'
 import EnvioCadprevPage from './pages/EnvioCadprev'
 import AuditoriaPage from './pages/Auditoria'
+import MeusDadosPage from './pages/MeusDados'
 import NotFound from './pages/NotFound'
 
 const App = () => (

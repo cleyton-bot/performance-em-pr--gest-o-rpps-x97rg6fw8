@@ -19,6 +19,8 @@ import {
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { UserCircle } from 'lucide-react'
+import { DialogPoliticaPrivacidade } from '@/components/PoliticaPrivacidade'
 
 export default function Layout() {
   const { user, signOut } = useAuth()
@@ -32,6 +34,7 @@ export default function Layout() {
 
   const navItems = [
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/meus-dados', label: 'Meus Dados', icon: UserCircle },
     { to: '/acoes', label: 'Ações do Programa', icon: Target },
     { to: '/tarefas', label: 'Tarefas', icon: CheckSquare },
     { to: '/agenda', label: 'Agenda', icon: CalendarDays },
