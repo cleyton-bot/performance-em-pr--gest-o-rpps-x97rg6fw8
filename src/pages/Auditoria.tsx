@@ -31,13 +31,14 @@ import {
   type AuditoriaEtapa,
   type AuditoriaRelatorio,
   type Parecer,
-  type StatusVerificacao,
 } from '@/services/auditoria'
 import {
   DIMENSOES,
   podeEditarAuditoria,
-  ROTULO_STATUS_VERIFICACAO,
-  CLASSE_STATUS_VERIFICACAO,
+  legadoDeNivel,
+  ROTULO_NIVEL_ADERENCIA,
+  ROTULO_NIVEL_CURTO,
+  CLASSE_NIVEL_ADERENCIA,
   ROTULO_PARECER,
   montarEtapas,
   calcularResumoAuditoria,
@@ -45,16 +46,17 @@ import {
   dadosRelatorio,
   dataBonita,
   hojeIso,
+  VALOR_NIVEL,
   type EtapaComAcao,
+  type NivelAderencia,
 } from '@/lib/auditoria'
-import { relatorioAuditoriaHtml, relatorioEtapasHtml } from '@/components/auditoria/relatorioHtml'
+import { relatorioAuditoriaHtml } from '@/components/auditoria/relatorioHtml'
 
-const OPCOES_STATUS: StatusVerificacao[] = [
-  'pendente',
-  'conforme',
-  'parcialmente_conforme',
-  'nao_conforme',
-]
+const NIVEIS: NivelAderencia[] = ['I', 'II', 'III', 'IV']
+
+// Níveis que disparam o bloco de prorrogação/regularização:
+// qualquer aderência abaixo de "Adequado" (nível I ou II).
+const NIVEIS_REGULARIZACAO: NivelAderencia[] = ['I', 'II']
 
 export default function AuditoriaPage() {
   const { user } = useAuth()
@@ -69,8 +71,7 @@ export default function AuditoriaPage() {
 
   // Edição da etapa
   const [etapaEdit, setEtapaEdit] = useState<EtapaComAcao | null>(null)
-  const [statusEdit, setStatusEdit] = useState<StatusVerificacao>('pendente')
-  const [notaEdit, setNotaEdit] = useState('')
+  const [nivelEdit, setNivelEdit] = useState<NivelAderencia | null>(null)
   const [obsEdit, setObsEdit] = useState('')
   const [prazoEdit, setPrazoEdit] = useState('')
   const [motivoEdit, setMotivoEdit] = useState('')
@@ -114,8 +115,7 @@ export default function AuditoriaPage() {
   const abrirEtapa = (item: EtapaComAcao) => {
     if (!podeEditar) return
     setEtapaEdit(item)
-    setStatusEdit(item.status)
-    setNotaEdit(item.nota !== null ? String(item.nota) : '')
+    setNivelEdit(item.nivel)
     setObsEdit(item.observacao)
     setPrazoEdit(item.prazoRegularizacao)
     setMotivoEdit(item.motivoProrrogacao)
@@ -123,28 +123,33 @@ export default function AuditoriaPage() {
 
   const salvarEtapa = async () => {
     if (!etapaEdit) return
+    if (!nivelEdit) {
+      toast({
+        title: 'Nível de aderência obrigatório',
+        description: 'Escolha o nível de aderência da etapa (I a IV).',
+        variant: 'destructive',
+      })
+      return
+    }
+
     try {
       setSalvando(true)
-      const notaNum = notaEdit.trim() === '' ? undefined : Number(notaEdit.replace(',', '.'))
-      if (notaNum !== undefined && (Number.isNaN(notaNum) || notaNum < 0 || notaNum > 10)) {
-        toast({
-          title: 'Nota inválida',
-          description: 'Informe uma nota entre 0 e 10.',
-          variant: 'destructive',
-        })
-        return
-      }
-
+      // Campos legados preenchidos a partir do nível: o job de alertas
+      // (status_verificacao = 'nao_conforme') e os relatórios antigos
+      // continuam funcionando sem mudança.
+      const legado = legadoDeNivel(nivelEdit)
+      const precisaRegularizar = NIVEIS_REGULARIZACAO.includes(nivelEdit)
       const payload: Partial<AuditoriaEtapa> = {
         acao: etapaEdit.acaoId,
         parametro: etapaEdit.parametro,
-        status_verificacao: statusEdit,
-        nota: statusEdit === 'pendente' ? undefined : notaNum,
+        nivel_aderencia: nivelEdit,
+        status_verificacao: legado.status,
+        nota: legado.nota,
         observacao: obsEdit,
-        prazo_regularizacao: statusEdit === 'nao_conforme' ? prazoEdit || undefined : undefined,
-        motivo_prorrogacao: statusEdit === 'nao_conforme' ? motivoEdit || undefined : undefined,
+        prazo_regularizacao: precisaRegularizar ? prazoEdit || undefined : undefined,
+        motivo_prorrogacao: precisaRegularizar ? motivoEdit || undefined : undefined,
         auditor: user?.id,
-        avaliado_em: statusEdit === 'pendente' ? undefined : new Date().toISOString(),
+        avaliado_em: new Date().toISOString(),
       }
 
       if (etapaEdit.id) {
@@ -225,8 +230,8 @@ export default function AuditoriaPage() {
         </h2>
         <p className="text-xs text-slate-500">
           {podeEditar
-            ? 'Pontue cada parâmetro verificado, registre observações e prorrogue a verificação quando necessário.'
-            : 'Visualização somente leitura — apenas o Auditor, Administrador e Gestão pontuam as etapas.'}
+            ? 'Classifique cada parâmetro na escala de aderência (I a IV), registre observações e prorrogue a verificação quando necessário.'
+            : 'Visualização somente leitura — apenas o Auditor, Administrador e Gestão classificam as etapas.'}
         </p>
       </div>
 
@@ -234,7 +239,7 @@ export default function AuditoriaPage() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card className="border-slate-200 shadow-sm">
           <CardContent className="p-4">
-            <p className="text-[10px] font-semibold text-slate-500 uppercase">Pontuação geral</p>
+            <p className="text-[10px] font-semibold text-slate-500 uppercase">Aderência geral</p>
             <p className="text-2xl font-bold text-emerald-800">{resumo.percentual}%</p>
             <Progress value={resumo.percentual} className="h-1.5 mt-2" />
           </CardContent>
@@ -251,10 +256,10 @@ export default function AuditoriaPage() {
         </Card>
         <Card className="border-slate-200 shadow-sm">
           <CardContent className="p-4">
-            <p className="text-[10px] font-semibold text-slate-500 uppercase">Não conformidades</p>
+            <p className="text-[10px] font-semibold text-slate-500 uppercase">Níveis I–II</p>
             <p className="text-2xl font-bold text-red-700">{resumo.naoConformes}</p>
             <p className="text-[10px] text-slate-500 mt-1">
-              {resumo.parciais} parcialmente conformes
+              {resumo.parciais} em nível II (estruturação)
             </p>
           </CardContent>
         </Card>
@@ -272,14 +277,14 @@ export default function AuditoriaPage() {
         </Card>
       </div>
 
-      {/* Pontuação por dimensão */}
+      {/* Aderência por dimensão */}
       <Card className="border-slate-200 shadow-sm">
         <CardHeader className="p-5 pb-3">
           <CardTitle className="text-base font-bold text-slate-900">
-            Pontuação por dimensão
+            Aderência por dimensão
           </CardTitle>
           <CardDescription className="text-xs">
-            Percentual das etapas avaliadas em cada dimensão do programa.
+            Percentual das etapas avaliadas em cada dimensão (I=25% • II=50% • III=75% • IV=100%).
           </CardDescription>
         </CardHeader>
         <CardContent className="p-5 pt-0 space-y-3">
@@ -358,15 +363,20 @@ export default function AuditoriaPage() {
                   </div>
                   <Badge
                     variant="outline"
-                    className={`text-[10px] shrink-0 ${CLASSE_STATUS_VERIFICACAO[item.status]}`}
+                    className={`text-[10px] shrink-0 ${
+                      item.nivel
+                        ? CLASSE_NIVEL_ADERENCIA[item.nivel]
+                        : 'bg-slate-100 text-slate-700 border-slate-200'
+                    }`}
                   >
-                    {ROTULO_STATUS_VERIFICACAO[item.status]}
+                    {item.nivel ? ROTULO_NIVEL_CURTO[item.nivel] : 'Pendente'}
                   </Badge>
                 </div>
 
-                {item.nota !== null && (
+                {item.nivel && (
                   <p className="text-[11px] text-slate-600">
-                    <span className="font-semibold">Nota:</span> {item.nota}/10
+                    <span className="font-semibold">Aderência:</span>{' '}
+                    {ROTULO_NIVEL_ADERENCIA[item.nivel]} ({VALOR_NIVEL[item.nivel]}%)
                     {item.auditorNome && (
                       <span className="text-slate-400"> • por {item.auditorNome}</span>
                     )}
@@ -405,7 +415,7 @@ export default function AuditoriaPage() {
                     className="text-xs h-8 w-full sm:w-auto"
                   >
                     <ClipboardCheck className="w-3.5 h-3.5 mr-1.5" />
-                    {item.id ? 'Editar pontuação' : 'Avaliar etapa'}
+                    {item.id ? 'Editar classificação' : 'Avaliar etapa'}
                   </Button>
                 )}
               </CardContent>
@@ -445,8 +455,8 @@ export default function AuditoriaPage() {
                     {r.parecer ? ROTULO_PARECER[r.parecer] : 'Parecer não informado'}
                   </p>
                   <p className="text-[10px] text-slate-500">
-                    {r.total_etapas ?? 0} etapas • {r.conformes ?? 0} conformes • {r.parciais ?? 0}{' '}
-                    parciais • {r.nao_conformes ?? 0} não conformes
+                    {r.total_etapas ?? 0} etapas • {r.conformes ?? 0} nos níveis III–IV •{' '}
+                    {r.parciais ?? 0} no nível II • {r.nao_conformes ?? 0} no nível I
                     {r.expand?.auditor?.name ? ` • Auditor: ${r.expand.auditor.name}` : ''}
                   </p>
                 </div>
@@ -465,7 +475,7 @@ export default function AuditoriaPage() {
         </Card>
       )}
 
-      {/* Modal de pontuação da etapa */}
+      {/* Modal de classificação da etapa */}
       <Dialog open={!!etapaEdit} onOpenChange={(abrir) => !abrir && setEtapaEdit(null)}>
         <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -480,45 +490,24 @@ export default function AuditoriaPage() {
 
           <div className="space-y-3 py-1">
             <div className="space-y-1">
-              <Label className="text-xs">Resultado da verificação *</Label>
-              <div className="grid grid-cols-2 gap-2">
-                {OPCOES_STATUS.map((s) => (
+              <Label className="text-xs">Nível de aderência *</Label>
+              <div className="space-y-2">
+                {NIVEIS.map((n) => (
                   <button
-                    key={s}
+                    key={n}
                     type="button"
-                    onClick={() => setStatusEdit(s)}
-                    className={`text-xs rounded-md border px-2 py-2 font-medium transition-colors ${
-                      statusEdit === s
+                    onClick={() => setNivelEdit(n)}
+                    className={`w-full text-left text-xs rounded-md border px-3 py-2 font-medium transition-colors ${
+                      nivelEdit === n
                         ? 'border-emerald-700 bg-emerald-50 text-emerald-800'
                         : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                     }`}
                   >
-                    {ROTULO_STATUS_VERIFICACAO[s]}
+                    <span className="font-bold">{ROTULO_NIVEL_ADERENCIA[n]}</span>
+                    <span className="text-slate-400"> — {VALOR_NIVEL[n]}%</span>
                   </button>
                 ))}
               </div>
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-xs">Nota da etapa (0 a 10)</Label>
-              <Input
-                type="number"
-                min={0}
-                max={10}
-                step={0.5}
-                value={notaEdit}
-                onChange={(e) => setNotaEdit(e.target.value)}
-                placeholder={
-                  statusEdit === 'conforme'
-                    ? '10'
-                    : statusEdit === 'parcialmente_conforme'
-                      ? '5'
-                      : statusEdit === 'nao_conforme'
-                        ? '0'
-                        : ''
-                }
-                className="text-xs"
-              />
             </div>
 
             <div className="space-y-1">
@@ -532,7 +521,7 @@ export default function AuditoriaPage() {
               />
             </div>
 
-            {statusEdit === 'nao_conforme' && (
+            {nivelEdit && NIVEIS_REGULARIZACAO.includes(nivelEdit) && (
               <div className="space-y-3 rounded-md border border-amber-200 bg-amber-50 p-3">
                 <p className="text-[11px] font-semibold text-amber-800">
                   Prorrogar a verificação — prazo adicional para regularização
@@ -593,8 +582,8 @@ export default function AuditoriaPage() {
               Relatório Final da Auditoria
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Consolida pontuação geral, por dimensão, observações e prorrogações de todas as etapas
-              verificadas.
+              Consolida a aderência geral e por dimensão, observações e prorrogações de todas as
+              etapas verificadas.
             </DialogDescription>
           </DialogHeader>
 

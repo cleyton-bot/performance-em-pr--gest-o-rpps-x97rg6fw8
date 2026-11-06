@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-06T15:38:00.699Z",
+  "generatedAt": "2026-11-06T15:54:16.158Z",
   "collections": [
     {
       "name": "users",
@@ -884,6 +884,13 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "nivel_aderencia",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["I", "II", "III", "IV"]
         }
       ],
       "indexes": [

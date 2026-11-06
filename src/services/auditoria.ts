@@ -8,6 +8,7 @@ export interface AuditoriaEtapa extends RecordModel {
   parametro: string
   status_verificacao: StatusVerificacao
   nota?: number
+  nivel_aderencia?: string
   observacao?: string
   prazo_regularizacao?: string
   motivo_prorrogacao?: string

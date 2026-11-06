@@ -7,6 +7,9 @@ import type {
   Parecer,
 } from '@/services/auditoria'
 
+// Nível de aderência da etapa (escala do programa Pró-Gestão RPPS).
+export type NivelAderencia = 'I' | 'II' | 'III' | 'IV'
+
 export { DIMENSOES, formatarData }
 export type { Dimensao }
 
@@ -38,21 +41,72 @@ export const ROTULO_PARECER: Record<Parecer, string> = {
   nao_recomendada: 'Não recomendada',
 }
 
-// ---------- Pontuação (0 a 10 por etapa; percentual = média × 10) ----------
+// ---------- Escala de aderência (I a IV por etapa; percentual = média dos níveis) ----------
 
-const NOTA_PADRAO: Record<Exclude<StatusVerificacao, 'pendente'>, number> = {
-  conforme: 10,
-  parcialmente_conforme: 5,
-  nao_conforme: 0,
+// Rótulos coerentes com a nomenclatura de aderência do programa Pró-Gestão.
+export const ROTULO_NIVEL_ADERENCIA: Record<NivelAderencia, string> = {
+  I: 'I – Inicial / Recomendado',
+  II: 'II – Em estruturação',
+  III: 'III – Adequado',
+  IV: 'IV – Pleno',
 }
 
-// Nota da etapa: a digitada pelo auditor ou a sugerida pelo status.
-export function notaEtapa(
-  etapa: Pick<AuditoriaEtapa, 'status_verificacao' | 'nota'>,
-): number | null {
-  if (etapa.status_verificacao === 'pendente') return null
-  if (typeof etapa.nota === 'number' && !Number.isNaN(etapa.nota)) return etapa.nota
-  return NOTA_PADRAO[etapa.status_verificacao]
+// Rótulo curto (badges e relatório).
+export const ROTULO_NIVEL_CURTO: Record<NivelAderencia, string> = {
+  I: 'Nível I',
+  II: 'Nível II',
+  III: 'Nível III',
+  IV: 'Nível IV',
+}
+
+// Cores no mesmo padrão visual do restante do sistema.
+export const CLASSE_NIVEL_ADERENCIA: Record<NivelAderencia, string> = {
+  I: 'bg-red-50 text-red-700 border-red-200',
+  II: 'bg-amber-50 text-amber-800 border-amber-200',
+  III: 'bg-blue-50 text-blue-700 border-blue-200',
+  IV: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+}
+
+// Conversão do nível para percentual: I=25, II=50, III=75, IV=100.
+export const VALOR_NIVEL: Record<NivelAderencia, number> = {
+  I: 25,
+  II: 50,
+  III: 75,
+  IV: 100,
+}
+
+// Mapeamento legado → nível (mesma conversão da migration 0006), usado
+// para etapas antigas que chegam sem nivel_aderencia preenchido.
+export function nivelDeLegado(
+  status: StatusVerificacao,
+  nota?: number | null,
+): NivelAderencia | null {
+  if (status === 'pendente') return null
+  if (status === 'conforme') return typeof nota === 'number' && nota >= 8 ? 'IV' : 'III'
+  if (status === 'parcialmente_conforme') return 'II'
+  return 'I'
+}
+
+// Nível registrado na etapa (com fallback para o modelo antigo).
+export function nivelEtapa(
+  etapa: Pick<AuditoriaEtapa, 'nivel_aderencia' | 'status_verificacao' | 'nota'>,
+): NivelAderencia | null {
+  const direto = etapa.nivel_aderencia as NivelAderencia | undefined
+  if (direto && ['I', 'II', 'III', 'IV'].includes(direto)) return direto
+  return nivelDeLegado(etapa.status_verificacao, etapa.nota)
+}
+
+// Status e nota derivados do nível: mantidos nos campos legados da coleção
+// para que o job de alertas (filtro status_verificacao = 'nao_conforme')
+// e os relatórios antigos continuem funcionando sem mudança.
+export function legadoDeNivel(nivel: NivelAderencia): {
+  status: Exclude<StatusVerificacao, 'pendente'>
+  nota: number
+} {
+  if (nivel === 'IV') return { status: 'conforme', nota: 10 }
+  if (nivel === 'III') return { status: 'conforme', nota: 7.5 }
+  if (nivel === 'II') return { status: 'parcialmente_conforme', nota: 5 }
+  return { status: 'nao_conforme', nota: 0 }
 }
 
 // ---------- Datas (local, sem fuso — mesmo padrão do restante do sistema) ----------
@@ -74,6 +128,8 @@ export interface EtapaComAcao {
   parametro: string
   status: StatusVerificacao
   nota: number | null
+  nivel: NivelAderencia | null
+  percentual: number | null
   observacao: string
   prazoRegularizacao: string
   motivoProrrogacao: string
@@ -106,7 +162,9 @@ export function montarEtapas(acoes: ProgestaoAcao[], etapas: AuditoriaEtapa[]): 
         nivelMinimo: a.nivel_minimo,
         parametro: e?.parametro || a.titulo,
         status: (e?.status_verificacao || 'pendente') as StatusVerificacao,
-        nota: e ? notaEtapa(e) : null,
+        nota: e && typeof e.nota === 'number' ? e.nota : null,
+        nivel: e ? nivelEtapa(e) : null,
+        percentual: e && nivelEtapa(e) ? VALOR_NIVEL[nivelEtapa(e) as NivelAderencia] : null,
         observacao: e?.observacao || '',
         prazoRegularizacao: e?.prazo_regularizacao || '',
         motivoProrrogacao: e?.motivo_prorrogacao || '',
@@ -173,6 +231,7 @@ export function calcularResumoAuditoria(etapas: EtapaComAcao[]): ResumoAuditoria
   }
 
   let soma = 0
+  let contagem = 0
   for (const e of etapas) {
     const dim = resumo.porDimensao.find((d) => d.nome === e.dimensao)
     if (dim) dim.total++
@@ -183,7 +242,10 @@ export function calcularResumoAuditoria(etapas: EtapaComAcao[]): ResumoAuditoria
     }
     resumo.avaliadas++
     if (dim) dim.avaliadas++
-    if (e.nota !== null) soma += e.nota
+    if (e.percentual !== null) {
+      soma += e.percentual
+      contagem++
+    }
     if (e.status === 'conforme') {
       resumo.conformes++
       if (dim) dim.conformes++
@@ -204,15 +266,15 @@ export function calcularResumoAuditoria(etapas: EtapaComAcao[]): ResumoAuditoria
   }
 
   for (const d of resumo.porDimensao) {
-    const notasDaDim = etapas
-      .filter((e) => e.dimensao === d.nome && e.nota !== null)
-      .map((e) => e.nota as number)
-    d.percentual = notasDaDim.length
-      ? Math.round((notasDaDim.reduce((acc, n) => acc + n, 0) / notasDaDim.length) * 10)
+    const valoresDaDim = etapas
+      .filter((e) => e.dimensao === d.nome && e.percentual !== null)
+      .map((e) => e.percentual as number)
+    d.percentual = valoresDaDim.length
+      ? Math.round(valoresDaDim.reduce((acc, n) => acc + n, 0) / valoresDaDim.length)
       : 0
   }
 
-  resumo.percentual = resumo.avaliadas ? Math.round((soma / resumo.avaliadas) * 10) : 0
+  resumo.percentual = contagem ? Math.round(soma / contagem) : 0
   return resumo
 }
 
@@ -239,6 +301,7 @@ export interface EtapaSnapshot {
   dimensao: string
   obrigatoria: boolean
   nivel: string
+  nivelAderencia: NivelAderencia | null
   status: StatusVerificacao
   nota: number | null
   observacao: string
@@ -253,6 +316,7 @@ export function snapshotEtapas(etapas: EtapaComAcao[]): EtapaSnapshot[] {
     dimensao: e.dimensao,
     obrigatoria: e.obrigatoria,
     nivel: e.nivelMinimo,
+    nivelAderencia: e.nivel,
     status: e.status,
     nota: e.nota,
     observacao: e.observacao,

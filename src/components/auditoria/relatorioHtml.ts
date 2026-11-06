@@ -1,7 +1,12 @@
 // Documento HTML do Relatório Final de Auditoria — impressão/download
 // (mesmo padrão visual dos documentos gerados em ModelosAnexos).
+//
+// O modelo de avaliação é a ESCALA DE ADERÊNCIA I–IV do Pró-Gestão: cada
+// etapa do snapshot traz o nível de aderência atribuído pelo auditor. Os
+// campos status/nota são legados e só aparecem em relatórios emitidos antes
+// da mudança de modelo — nunca em relatórios novos.
 import type { AuditoriaRelatorio, Parecer, StatusVerificacao } from '@/services/auditoria'
-import { ROTULO_PARECER } from '@/lib/auditoria'
+import { ROTULO_PARECER, ROTULO_NIVEL_CURTO, type NivelAderencia } from '@/lib/auditoria'
 
 const ROTULO_STATUS: Record<StatusVerificacao, string> = {
   pendente: 'Pendente',
@@ -10,13 +15,16 @@ const ROTULO_STATUS: Record<StatusVerificacao, string> = {
   nao_conforme: 'Não conforme',
 }
 
+const NIVEIS: NivelAderencia[] = ['I', 'II', 'III', 'IV']
+
 interface EtapaSnapshot {
   numero: string
   titulo: string
   dimensao: string
   obrigatoria: boolean
-  status: StatusVerificacao
-  nota: number | null
+  nivelAderencia?: string | null
+  status?: StatusVerificacao
+  nota?: number | null
   observacao: string
   prazoRegularizacao: string
   motivoProrrogacao: string
@@ -54,6 +62,14 @@ function prazoTxt(e: EtapaSnapshot): string {
   return `Regularização até ${dataBonita(e.prazoRegularizacao)}${motivo}`
 }
 
+// Situação da etapa em texto: nível de aderência (modelo atual); em
+// relatórios antigos, sem nível no snapshot, cai para o rótulo do status.
+function situacaoTxt(e: EtapaSnapshot): string {
+  const n = (e.nivelAderencia || '') as NivelAderencia
+  if (NIVEIS.includes(n)) return ROTULO_NIVEL_CURTO[n]
+  return ROTULO_STATUS[(e.status || 'pendente') as StatusVerificacao]
+}
+
 export function relatorioAuditoriaHtml(rel: AuditoriaRelatorio): string {
   const porDimensao = lerJson<
     { nome: string; percentual: number; total: number; prorrogadas?: number }[]
@@ -67,8 +83,7 @@ export function relatorioAuditoriaHtml(rel: AuditoriaRelatorio): string {
         <td>${escapar(e.titulo)}${
           e.obrigatoria ? ' <span style="color:#b91c1c;font-weight:bold">(Obrigatória)</span>' : ''
         }</td>
-        <td>${escapar(ROTULO_STATUS[e.status] || e.status)}</td>
-        <td style="text-align:center">${e.nota !== null && e.nota !== undefined ? escapar(String(e.nota)) : '—'}</td>
+        <td>${escapar(situacaoTxt(e))}</td>
         <td>${escapar(e.observacao || '')}</td>
         <td>${prazoTxt(e)}</td>
       </tr>`,
@@ -101,20 +116,20 @@ export function relatorioAuditoriaHtml(rel: AuditoriaRelatorio): string {
       <div class="header">
         <h3>MINISTÉRIO DA PREVIDÊNCIA SOCIAL • SECRETARIA DE REGIME PRÓPRIO (SPREV)</h3>
         <div class="title">Relatório Final de Auditoria da Certificação</div>
-        <div class="subtitle">Programa Pró-Gestão RPPS • Manual 4.2</div>
+        <div class="subtitle">Programa Pró-Gestão RPPS • Manual 4.2 • Escala de aderência I–IV</div>
       </div>
       <div class="content">
         <div class="field-group"><span class="label">Data do relatório:</span> ${dataBonita(rel.data_relatorio)}</div>
         <div class="field-group"><span class="label">Auditor responsável:</span> ${escapar(rel.expand?.auditor?.name || '—')}</div>
         <div class="field-group"><span class="label">Parecer:</span> ${escapar(rel.parecer ? ROTULO_PARECER[rel.parecer as Parecer] : '—')}</div>
-        <div class="field-group"><span class="label">Pontuação geral da auditoria:</span> ${rel.pontuacao_geral ?? 0}%</div>
+        <div class="field-group"><span class="label">Aderência geral da auditoria:</span> ${rel.pontuacao_geral ?? 0}%</div>
         <div class="field-group">
           <span class="label">Etapas verificadas:</span> ${rel.total_etapas ?? 0} —
-          ${rel.conformes ?? 0} conformes, ${rel.parciais ?? 0} parcialmente conformes,
-          ${rel.nao_conformes ?? 0} não conformes
+          ${rel.conformes ?? 0} nos níveis III–IV, ${rel.parciais ?? 0} no nível II,
+          ${rel.nao_conformes ?? 0} no nível I (em regularização)
         </div>
         <hr style="margin: 20px 0; border: 0; border-top: 1px solid #ccc;">
-        <h4>Pontuação por dimensão</h4>
+        <h4>Aderência por dimensão</h4>
         <ul>
           ${porDimensao
             .map(
@@ -129,7 +144,7 @@ export function relatorioAuditoriaHtml(rel: AuditoriaRelatorio): string {
         <table>
           <thead>
             <tr>
-              <th>Nº</th><th>Parâmetro (ação do programa)</th><th>Situação</th><th>Nota</th>
+              <th>Nº</th><th>Parâmetro (ação do programa)</th><th>Nível de aderência</th>
               <th>Observações</th><th>Prorrogação / regularização</th>
             </tr>
           </thead>
@@ -161,8 +176,7 @@ export function relatorioEtapasHtml(etapas: EtapaSnapshot[]): string {
       (e) => `<tr>
         <td>${escapar(e.numero)}</td>
         <td>${escapar(e.titulo)}</td>
-        <td>${escapar(ROTULO_STATUS[e.status] || e.status)}</td>
-        <td style="text-align:center">${e.nota !== null && e.nota !== undefined ? escapar(String(e.nota)) : '—'}</td>
+        <td>${escapar(situacaoTxt(e))}</td>
         <td>${escapar(e.observacao || '')}</td>
         <td>${prazoTxt(e)}</td>
       </tr>`,
