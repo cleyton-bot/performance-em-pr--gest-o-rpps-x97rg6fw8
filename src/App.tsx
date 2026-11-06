@@ -11,6 +11,7 @@ import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import AcoesPrograma from './pages/AcoesPrograma'
 import TarefasPage from './pages/Tarefas'
+import AgendaPage from './pages/Agenda'
 import CadastroPage from './pages/Cadastro'
 import CertificacoesPage from './pages/Certificacoes'
 import ModelosAnexosPage from './pages/ModelosAnexos'
@@ -34,6 +35,7 @@ const App = () => (
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/acoes" element={<AcoesPrograma />} />
               <Route path="/tarefas" element={<TarefasPage />} />
+              <Route path="/agenda" element={<AgendaPage />} />
               <Route path="/cadastro" element={<CadastroPage />} />
               <Route path="/certificacoes" element={<CertificacoesPage />} />
               <Route path="/anexos" element={<ModelosAnexosPage />} />

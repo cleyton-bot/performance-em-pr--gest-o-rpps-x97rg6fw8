@@ -13,6 +13,7 @@ import {
   Menu,
   X,
   Target,
+  CalendarDays,
 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -32,6 +33,7 @@ export default function Layout() {
     { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/acoes', label: 'Ações do Programa', icon: Target },
     { to: '/tarefas', label: 'Tarefas', icon: CheckSquare },
+    { to: '/agenda', label: 'Agenda', icon: CalendarDays },
     { to: '/certificacoes', label: 'Certificação Dirigentes', icon: Award },
     { to: '/anexos', label: 'Modelos e Anexos', icon: FileText },
     { to: '/cadprev', label: 'Envio ao Cadprev', icon: Send },
